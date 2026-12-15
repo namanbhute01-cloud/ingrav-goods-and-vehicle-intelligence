@@ -1,10 +1,10 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Activity, AlertTriangle, ArrowRight, Bell, Boxes, Bus, Camera, Check, ChevronDown,
   ChevronLeft, ChevronRight, CircleAlert, Clock3, CloudOff, Cpu, Database, Download,
   FileImage, FileText, Filter, Gauge, LayoutDashboard, Menu, MoreHorizontal, Package,
-  Radio, RefreshCw, Search, Server, Settings2, ShieldCheck, SlidersHorizontal, Truck,
+  Radio, RefreshCw, Search, Server, Settings2, ShieldCheck, SlidersHorizontal, Sun, Moon, Truck,
   VideoOff, Workflow, X,
 } from "lucide-react";
 
@@ -78,10 +78,60 @@ function EmptyState({ icon: Icon = CloudOff, title, detail, action }: { icon?: I
 export function DashboardPage({ page }: { page: PageId }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [introOpen, setIntroOpen] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const heading = headings[page];
   const Icon = navigation.find((item) => item.id === page)?.icon ?? LayoutDashboard;
 
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem("ingrav-theme") === "dark" ? "dark" : "light";
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.documentElement.classList.toggle("dark", savedTheme === "dark");
+    setTheme(savedTheme);
+    setReducedMotion(prefersReducedMotion);
+
+    if (window.sessionStorage.getItem("ingrav-intro-seen") === "true" || prefersReducedMotion) {
+      window.sessionStorage.setItem("ingrav-intro-seen", "true");
+      setIntroOpen(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!introOpen) return;
+    const introTimer = window.setTimeout(() => {
+      window.sessionStorage.setItem("ingrav-intro-seen", "true");
+      setIntroOpen(false);
+    }, reducedMotion ? 250 : 3600);
+    return () => window.clearTimeout(introTimer);
+  }, [introOpen, reducedMotion]);
+
+  const finishIntro = () => {
+    window.sessionStorage.setItem("ingrav-intro-seen", "true");
+    setIntroOpen(false);
+  };
+
+  const toggleTheme = () => {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    document.documentElement.classList.toggle("dark", nextTheme === "dark");
+    window.localStorage.setItem("ingrav-theme", nextTheme);
+    setTheme(nextTheme);
+  };
+
   return <div className="dashboard-frame flex text-foreground">
+    {introOpen && <div className="startup-overlay" data-reduced-motion={reducedMotion} role="status" aria-label="INGRAV startup sequence">
+      <div className="startup-radar" aria-hidden="true" />
+      <div className="startup-scanline" aria-hidden="true" />
+      <div className="startup-content">
+        <div className="startup-emblem" aria-hidden="true"><Radio className="h-8 w-8" strokeWidth={1.6} /></div>
+        <p className="startup-kicker">Operations intelligence</p>
+        <h2 className="startup-wordmark">INGRAV</h2>
+        <p className="startup-tagline">Intelligent Goods Recognition <span aria-hidden="true">·</span> Vehicle Analytics</p>
+        <div className="startup-progress" aria-hidden="true"><span /></div>
+        <p className="startup-caption">INGRAV OPERATIONS INTERFACE</p>
+      </div>
+      <button type="button" className="startup-skip focus-ring" onClick={finishIntro}>Skip intro <ArrowRight className="h-3.5 w-3.5" /></button>
+    </div>}
     {sidebarOpen && <button aria-label="Close navigation" className="sidebar-scrim lg:hidden" onClick={() => setSidebarOpen(false)} />}
     <aside className="sidebar flex min-h-screen shrink-0 flex-col" data-open={sidebarOpen}>
       <div className="flex h-[76px] items-center gap-3 border-b border-border px-6">
@@ -100,7 +150,7 @@ export function DashboardPage({ page }: { page: PageId }) {
     <main className="min-w-0 flex-1">
       <header className="sticky top-0 z-20 flex min-h-[76px] items-center justify-between gap-4 border-b border-border bg-background/95 px-5 backdrop-blur md:px-8">
         <div className="flex min-w-0 items-center gap-3"><button aria-label="Open navigation" className="focus-ring grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border bg-card text-muted-foreground lg:hidden" onClick={() => setSidebarOpen(true)}><Menu className="h-4 w-4" /></button><div className="min-w-0"><div className="flex items-center gap-2"><Icon className="hidden h-4 w-4 shrink-0 text-primary sm:block" /><h1 className="truncate text-[15px] font-semibold tracking-tight text-foreground">{heading.title}</h1></div><p className="mt-1 hidden truncate text-xs text-muted-foreground sm:block">{heading.subtitle}</p></div></div>
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3"><Pill tone="warning"><span className="status-dot" data-tone="warning" />Offline</Pill><button aria-label="Notifications" className="focus-ring grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><Bell className="h-4 w-4" /></button><div className="hidden h-8 w-px bg-border sm:block" /><button className="focus-ring flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted" onClick={() => setNotice("Preview refreshed. Live backend data is still unavailable.")}><RefreshCw className="h-3.5 w-3.5 text-muted-foreground" /><span className="hidden sm:inline">Refresh view</span></button></div>
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3"><Pill tone="warning"><span className="status-dot" data-tone="warning" />Offline</Pill><button aria-label="Toggle dark mode" aria-pressed={theme === "dark"} title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} className="focus-ring grid h-9 w-9 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" onClick={toggleTheme}>{theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button><button aria-label="Replay INGRAV intro" title="Replay INGRAV intro" className="focus-ring grid h-9 w-9 place-items-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" onClick={() => setIntroOpen(true)}><RefreshCw className="h-4 w-4" /></button><button aria-label="Notifications" className="focus-ring grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><Bell className="h-4 w-4" /></button><div className="hidden h-8 w-px bg-border sm:block" /><button className="focus-ring flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground hover:bg-muted" onClick={() => setNotice("Preview refreshed. Live backend data is still unavailable.")}><RefreshCw className="h-3.5 w-3.5 text-muted-foreground" /><span className="hidden sm:inline">Refresh view</span></button></div>
       </header>
       <div className="mx-auto max-w-[1500px] px-5 py-7 md:px-8 md:py-8">
         {notice && <div role="status" className="mb-4 flex items-center justify-between rounded-lg border border-info/70 bg-info px-4 py-2.5 text-xs text-info-foreground"><span>{notice}</span><button aria-label="Dismiss message" onClick={() => setNotice("")}><X className="h-3.5 w-3.5" /></button></div>}
